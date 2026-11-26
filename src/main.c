@@ -14,6 +14,9 @@ void process_input(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
         glfwSetWindowShouldClose(window, 1);
     }
+    else if(glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
+
+    }
 
 }
 
@@ -146,8 +149,15 @@ float vertices[] = {
         mat4 trans;
         glm_mat4_identity(trans);
         //glm_translate(trans, (vec3){0.5f, -0.5f, 0.0f});
-        glm_rotate(trans, (float)glfwGetTime(), (vec3){0.0f, 0.0f, 1.0f});
-        //glm_scale(trans, (vec3){0.5f,0.5f, 0.5f});
+
+        if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
+            glm_rotate(trans, glm_rad(10), (vec3){0.0f, 0.0f, 1.0f});
+        }
+        else if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS){
+            glm_rotate(trans, glm_rad(10), (vec3){0.0f, 0.0f, -1.0f});
+        }
+        
+        //glm_scale(trans, (vec3){0.5f,0.5f, 0.5f);
 
         glUseProgram(shaderProgram);
         unsigned int transformLoc = glGetUniformLocation(shaderProgram, "transform");
