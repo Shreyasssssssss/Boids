@@ -2,6 +2,7 @@
 #include <GLFW/glfw3.h>
 #include <stdio.h>
 #include <cglm/cglm.h>
+#include "boids.h"
 
 // Callback to adjust the OpenGL viewport when the window is resized
 void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
@@ -14,10 +15,6 @@ void process_input(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
         glfwSetWindowShouldClose(window, 1);
     }
-    else if(glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
-
-    }
-
 }
 
 const char *vertexShaderSource = "#version 330 core\n"
@@ -78,12 +75,39 @@ int main(void) {
     //Fragment Shader ||
     unsigned int fragmentShader = compileShader(GL_FRAGMENT_SHADER, fragmentShaderSource);
 
+    if (vertexShader == 0 || fragmentShader == 0) {
+        if (vertexShader != 0) {
+            glDeleteShader(vertexShader);
+        }
+        if (fragmentShader != 0) {
+            glDeleteShader(fragmentShader);
+        }
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return -1;
+    }
+
     // Finish Compiling Shader ||
     unsigned int shaderProgram;
     shaderProgram = glCreateProgram();
     glAttachShader(shaderProgram, vertexShader);
     glAttachShader(shaderProgram, fragmentShader);
     glLinkProgram(shaderProgram);
+
+    int linkSuccess;
+    char infoLog[512];
+    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &linkSuccess);
+    if (!linkSuccess) {
+        glGetProgramInfoLog(shaderProgram, sizeof(infoLog), NULL, infoLog);
+        fprintf(stderr, "ERROR::PROGRAM::LINKING_FAILED\n%s\n", infoLog);
+        glDeleteShader(vertexShader);
+        glDeleteShader(fragmentShader);
+        glDeleteProgram(shaderProgram);
+        glfwDestroyWindow(window);
+        glfwTerminate();
+        return -1;
+    }
+
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
@@ -120,63 +144,85 @@ float vertices[] = {
     // uncomment this call to draw in wireframe polygons.
     //glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
+    boid boidsA[NUM_BOIDS];
+    boid boidsB[NUM_BOIDS];
+    boid *current = boidsA;
+    boid *next = boidsB;
 
-    
-    // 4. Main render loop
-    // !!!!!!!!!!!!!!!! MAIN LOOP !!!!!!!!!!!!!!!!!!!!!!!! ||
+    initBoids(current, NUM_BOIDS);
+    glEnable(GL_DEPTH_TEST);
+
+    unsigned int transformLoc = glGetUniformLocation(shaderProgram, "transform");
+    double previousTime = glfwGetTime();
+
     while (!glfwWindowShouldClose(window)) {
         //Input
         process_input(window);
 
-        //Render Input
+        double now = glfwGetTime();
+        float dt = (float)(now - previousTime);
+        previousTime = now;
 
-        // Clear the screen with a dark teal color
+        if (dt > 0.05f) {
+            dt = 0.05f;
+        }
+        updateBoids(current, next, NUM_BOIDS, dt);
+
+        int width, height;
+        glfwGetFramebufferSize(window, &width, &height);
+        glViewport(0, 0, width, height);
         glClearColor(0.1f, 0.3f, 0.3f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        //Our coords, x, y ,z , w(used to be able to transform z)
-        //vec4 vec = {1.0f, 0.0f, 0.0f, 1.0f};
-        //Translate amount
-        //vec3 translation = {1.0f, 1.0f, 0.0f};
-        //Create a Matix of 4x4
-        //mat4 trans = GLM_MAT4_IDENTITY_INIT;
-        //Apply translation to a mat4 so that it is correctly applied
-        //glm_translate(trans, translation);
-        //Get result after translation get result
-        //vec4 result;
-        //glm_mat4_mulv(trans, vec, result);
+        if (width > 0 && height > 0) {
+            mat4 projection;
+            mat4 view;
+            mat4 viewProjection;
 
-        mat4 trans;
-        glm_mat4_identity(trans);
-        //glm_translate(trans, (vec3){0.5f, -0.5f, 0.0f});
+            glm_perspective(
+                glm_rad(45.0f),
+                (float)width / (float)height,
+                0.1f,
+                100.0f,
+                projection
+            );
 
-        if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
-            glm_rotate(trans, glm_rad(10), (vec3){0.0f, 0.0f, 1.0f});
+            glm_lookat(
+                (vec3){35.0f, 35.0f, 45.0f},
+                (vec3){10.0f, 10.0f, 10.0f},
+                (vec3){0.0f, 1.0f, 0.0f},
+                view
+            );
+            glm_mat4_mul(projection, view, viewProjection);
+
+            glUseProgram(shaderProgram);
+            glBindVertexArray(VAO);
+            for (int i = 0; i < NUM_BOIDS; i++) {
+                mat4 model;
+                mat4 transform;
+                glm_mat4_identity(model);
+                glm_translate(model, next[i].position);
+                glm_scale(model, (vec3){0.3f, 0.3f, 0.3f});
+                glm_mat4_mul(viewProjection, model, transform);
+                glUniformMatrix4fv(transformLoc, 1, GL_FALSE, (float *)transform);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glBindVertexArray(0);
         }
-        else if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS){
-            glm_rotate(trans, glm_rad(10), (vec3){0.0f, 0.0f, -1.0f});
-        }
-        
-        //glm_scale(trans, (vec3){0.5f,0.5f, 0.5f);
 
-        glUseProgram(shaderProgram);
-        unsigned int transformLoc = glGetUniformLocation(shaderProgram, "transform");
-        glUniformMatrix4fv(transformLoc, 1, GL_FALSE, (float *)trans);
-        //Draw triangle every frame
-        glBindVertexArray(VAO);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
+        boid *temp = current;
+        current = next;
+        next = temp;
 
-        // Swap front/back buffers and poll IO events
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
-    //De-allocate all   resources after run(Is option but good practice for less errors)
+
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
     glDeleteProgram(shaderProgram);
 
-
-    // 5. Clean up allocated resources
+    glfwDestroyWindow(window);
     (void)glfwTerminate();
     return 0;
 }
@@ -188,9 +234,11 @@ unsigned int compileShader(unsigned int type, const char* source){
     int success;
     char infoLog[512];
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
-    if (!success){
-        glGetShaderInfoLog(shader, 512, NULL, infoLog);
-        printf("ERROR::SHADER::COMPILATION_FAILED\n%s\n", infoLog);
+    if (!success) {
+        glGetShaderInfoLog(shader, sizeof(infoLog), NULL, infoLog);
+        fprintf(stderr, "ERROR::SHADER::COMPILATION_FAILED\n%s\n", infoLog);
+        glDeleteShader(shader);
+        return 0;
     }
     return shader;
 }
