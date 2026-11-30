@@ -32,6 +32,7 @@ void process_input(GLFWwindow* window) {
     }
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS){
         cameraZ -= cameraSpeed;
+        
     }
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS){
         cameraZ += cameraSpeed;
@@ -42,13 +43,26 @@ void process_input(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
         cameraX += cameraSpeed;
     }
-
+    //printf("CameraZ: %f\n", cameraZ);
+    //printf("CameraX: %f\n", cameraX);
 
     if (fov < 30.0f)
         fov = 30.0f;
 
     if (fov > 120.0f)
         fov = 120.0f;
+    if (cameraX < -57.0f){
+        cameraX = -57.0f;
+    }
+    if (cameraX > 81.0f){
+        cameraX = 81.0f;
+    }
+    if (cameraZ < -53.0f){
+        cameraZ = -53.0f;
+    }
+    if (cameraZ > 88.0f){
+        cameraZ = 88.0f;
+    }
 }
 
 const char *vertexShaderSource = "#version 330 core\n"
@@ -148,9 +162,10 @@ int main(void) {
     //Try making a triangle
 float vertices[] = {
     // positions        // colors
-    0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 0.0f, // bottom right
-    -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, // bottom left
-    0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f // top
+    1.0f, -0.5f, 0.0f, 0.9f, 0.9f, 0.9f, // bottom right
+    -1.0f, -1.0f,  1.0f, 0.9f, 0.9f, 0.9f, // bottom left
+    -1.0f,  1.0f, -1.0f, 0.9f, 0.9f, 0.9f, // top
+    1.0f, -1.0f, -1.0f, 0.9f, 0.9f, 0.9f
 };
 
     // Create a Vertex I think
@@ -185,12 +200,13 @@ float vertices[] = {
     boid *next = boidsB;
 
     initBoids(current, NUM_BOIDS);
+    //Tell open GL it is 3D
     glEnable(GL_DEPTH_TEST);
 
     unsigned int transformLoc = glGetUniformLocation(shaderProgram, "transform");
     double previousTime = glfwGetTime();
 
-
+    
     while (!glfwWindowShouldClose(window)) {
         //Input
         process_input(window);
@@ -207,7 +223,7 @@ float vertices[] = {
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
         glViewport(0, 0, width, height);
-        glClearColor(0.1f, 0.3f, 0.3f, 1.0f);
+        glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         if (width > 0 && height > 0) {
