@@ -75,7 +75,7 @@ void updateBoids(boid boids[], boid next[], int count, float dt){
 
         if (neighbors > 0){
             //calculate avg neighbor velocity
-            glm_vec3_scale(alignment, 1.0f/neighbors, alignment);
+           // glm_vec3_scale(alignment, 1.0f/neighbors, alignment);
             //calculate velocity change needed to match neighbors
             glm_vec3_sub(alignment, boids[i].velocity, alignment);
 

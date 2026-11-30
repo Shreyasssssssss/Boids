@@ -10,11 +10,45 @@ void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
     glViewport(0, 0, width, height);
 }
 
+//Declare a changable fov
+float fov = 90.0f;
+//Init the camera to be able to move
+float cameraX = 35.0f;
+float cameraY = 35.0f;
+float cameraZ = 45.0f;
+float cameraSpeed = 2.0f;
+
 // Handle keyboard input (closes window when ESC is pressed)
 void process_input(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
         glfwSetWindowShouldClose(window, 1);
     }
+    if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS){
+        fov += 1.0f;
+    }
+
+    if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS){
+        fov -= 1.0f;
+    }
+    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS){
+        cameraZ -= cameraSpeed;
+    }
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS){
+        cameraZ += cameraSpeed;
+    }
+    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS){
+        cameraX -= cameraSpeed;
+    }
+    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
+        cameraX += cameraSpeed;
+    }
+
+
+    if (fov < 30.0f)
+        fov = 30.0f;
+
+    if (fov > 120.0f)
+        fov = 120.0f;
 }
 
 const char *vertexShaderSource = "#version 330 core\n"
@@ -144,6 +178,7 @@ float vertices[] = {
     // uncomment this call to draw in wireframe polygons.
     //glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
+    //Init the boids
     boid boidsA[NUM_BOIDS];
     boid boidsB[NUM_BOIDS];
     boid *current = boidsA;
@@ -154,6 +189,7 @@ float vertices[] = {
 
     unsigned int transformLoc = glGetUniformLocation(shaderProgram, "transform");
     double previousTime = glfwGetTime();
+
 
     while (!glfwWindowShouldClose(window)) {
         //Input
@@ -180,15 +216,15 @@ float vertices[] = {
             mat4 viewProjection;
 
             glm_perspective(
-                glm_rad(45.0f),
-                (float)width / (float)height,
-                0.1f,
-                100.0f,
-                projection
-            );
+            glm_rad(fov),
+            width/height,
+            0.1f,
+            100.0f,
+            projection
+        );
 
             glm_lookat(
-                (vec3){35.0f, 35.0f, 45.0f},
+                (vec3){cameraX, cameraY, cameraZ},
                 (vec3){10.0f, 10.0f, 10.0f},
                 (vec3){0.0f, 1.0f, 0.0f},
                 view
@@ -202,7 +238,7 @@ float vertices[] = {
                 mat4 transform;
                 glm_mat4_identity(model);
                 glm_translate(model, next[i].position);
-                glm_scale(model, (vec3){0.3f, 0.3f, 0.3f});
+                glm_scale(model, (vec3){0.5f, 0.5f, 0.5f});
                 glm_mat4_mul(viewProjection, model, transform);
                 glUniformMatrix4fv(transformLoc, 1, GL_FALSE, (float *)transform);
                 glDrawArrays(GL_TRIANGLES, 0, 3);

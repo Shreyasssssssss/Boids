@@ -4,7 +4,7 @@
 #include <cglm/cglm.h>
 
 //simulation paramaters
-#define NUM_BOIDS 100
+#define NUM_BOIDS 500
 #define BOX_SIZE 20.0f
 
 //nearby boids detection distanes
