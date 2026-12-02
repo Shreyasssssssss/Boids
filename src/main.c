@@ -79,8 +79,9 @@ const char *vertexShaderSource = "#version 330 core\n"
 const char *fragmentShaderSource = "#version 330 core\n"
 "out vec4 FragColor;\n"
 "in vec3 ourColor;"
+"uniform vec3 bClusterId;\n"
 "void main(){\n"
-" FragColor = vec4(ourColor, 1.0);\n"
+" FragColor = vec4(bClusterId, 1.0);\n"
 "}\n"
 ;
 
@@ -200,10 +201,14 @@ float vertices[] = {
     boid *next = boidsB;
 
     initBoids(current, NUM_BOIDS);
+    for (int i = 0; i < NUM_BOIDS; i++){
+        next[i] = current[i];
+    }
     //Tell open GL it is 3D
     glEnable(GL_DEPTH_TEST);
 
     unsigned int transformLoc = glGetUniformLocation(shaderProgram, "transform");
+    unsigned int bClusterIdLoc = glGetUniformLocation(shaderProgram, "bClusterId");
     double previousTime = glfwGetTime();
 
     
@@ -257,6 +262,7 @@ float vertices[] = {
                 glm_scale(model, (vec3){0.5f, 0.5f, 0.5f});
                 glm_mat4_mul(viewProjection, model, transform);
                 glUniformMatrix4fv(transformLoc, 1, GL_FALSE, (float *)transform);
+                glUniform3fv(bClusterIdLoc, 1, (vec3){next[i].neighborAmount[0], next[i].neighborAmount[1], next[i].neighborAmount[2]});
                 glDrawArrays(GL_TRIANGLES, 0, 3);
             }
             glBindVertexArray(0);

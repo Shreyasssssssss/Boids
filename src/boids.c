@@ -7,13 +7,21 @@
 void initBoids(boid boids[], int count){
     //creates count boids at random
     for (int i = 0; i < count; i++){
+        boids[i].clusterId = -1;
+        boids[i].proximityCategory = 0;
+        boids[i].neighborAmount[0] = 0.0;
+        boids[i].neighborAmount[1] = 0.0;
+        boids[i].neighborAmount[2] = 0.0;
+
         for (int j = 0; j < 3; j++){
 
             //sets random position for boid within the box
             boids[i].position[j] = (float)rand()/(float)RAND_MAX * BOX_SIZE;
 
             //sets random velocity between -1 and 1
-            boids[i].velocity[j] = (float)rand()/(float)RAND_MAX * 2.0f - 1.0f;
+            boids[i].velocity[j] = (float)rand()/(float)RAND_MAX * 5.0f - 2.5f;
+            //printf("boid in direc %d: %f\n", j, boids[i].velocity[j]);
+
         }
     }
 }
@@ -72,10 +80,21 @@ void updateBoids(boid boids[], boid next[], int count, float dt){
                 }
             }
         }
+        //RGB Transition
+        float density = (float)neighbors / (float)NUM_BOIDS;
+        if (density) { // Red to Orange
+        next[i].neighborAmount[0] = density + 0.33f;
+        next[i].neighborAmount[1] = density;
+        next[i].neighborAmount[2] = 0.1f;
+        }
 
-        if (neighbors > 0){
+        //Color is based on amount of boids in a clustor
+        //R:Amount of boid near / total G:  B:
+
+        if (neighbors > 0){ //NOTE - something here may be fishy, check
+            //Callc color
             //calculate avg neighbor velocity
-           // glm_vec3_scale(alignment, 1.0f/neighbors, alignment);
+            glm_vec3_scale(alignment, 1.0f/neighbors, alignment);
             //calculate velocity change needed to match neighbors
             glm_vec3_sub(alignment, boids[i].velocity, alignment);
 
@@ -89,6 +108,15 @@ void updateBoids(boid boids[], boid next[], int count, float dt){
         glm_vec3_scale(cohesion, COHESION_WEIGHT, cohesion);
         glm_vec3_scale(alignment, ALIGNMENT_WEIGHT, alignment);
         glm_vec3_scale(separation, SEPARATION_WEIGHT, separation);
+
+        for(int j = 0; j < 3; j++){
+            if(i > 10 && i < 12){
+                next[i].neighborAmount[2] = 1.0f;
+                printf("cohesion for boid %d in direc %d: %f\n", i, j, cohesion[j]);
+                printf("alignment for boid %d in direc %d: %f\n", i, j, alignment[j]);
+                printf("separation for boid %d in direc %d: %f\n", i, j, separation[j]);
+            }
+        }
 
         //combine the 3 steering vectors
         vec3 acceleration;
