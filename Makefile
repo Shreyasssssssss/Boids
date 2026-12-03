@@ -5,7 +5,7 @@ CPPFLAGS := -MMD -MP -Icglm/include
 SRC_DIR := src
 OBJ_DIR := build
 
-ifeq($(OS), Windows_NT)
+ifeq ($(OS), Windows_NT)
 TARGET := app.exe
 else
 TARGET := app
