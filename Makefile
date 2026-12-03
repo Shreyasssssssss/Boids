@@ -19,7 +19,7 @@ ifeq ($(OS), Windows_NT)
 LDLIBS := -Llib -lglfw3 -lopengl32 -lgdi32 -lwinmm -luser32 -lshell32
 DLL := glfw3.dll
 else ifeq ($(shell uname -s), Darwin)
-CFLAGS += ($(shell pkg-config --cflags glfw3) -I$(shell brew --prefix)/include)
+CFLAGS += $(shell pkg-config --cflags glfw3) -I$(shell brew --prefix)/include
 LDLIBS := $(shell pkg-config --libs glfw3) -framework OpenGL -lm
 else
 LDLIBS := -lglfw -lGl -lm -ldl -lpthread
