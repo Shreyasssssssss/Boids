@@ -40,6 +40,19 @@ void limitVector (vec3 v, float max){
     }
 }
 
+static void steerTowards(vec3 desiredDirection, vec3 currentVelocity, vec3 steering){
+    float magnitude = glm_vec3_norm(desiredDirection);
+    if (magnitude <= 1e-6f){
+        glm_vec3_zero(steering);
+        return;
+    }
+
+    vec3 desiredVelocity;
+    glm_vec3_scale(desiredDirection, MAX_SPEED / magnitude, desiredVelocity);
+    glm_vec3_sub(desiredVelocity, currentVelocity, steering);
+    limitVector(steering, MAX_FORCE);
+}
+
 //functionality: updates each boid's position
 /*parameters: boids[] - array of current boids, next[] - array of updated boids, 
 count - number of updates/boids, dt - time taken for each simulation step */
@@ -73,15 +86,16 @@ void updateBoids(boid boids[], boid next[], int count, float dt){
                     vec3 difference;
                     //calculates opposite direction from neighbor
                     glm_vec3_sub(boids[i].position, boids[j].position, difference);
-                    //scales so repulsion is greater for closer birds
-                    glm_vec3_scale(difference, 1.0f/(distance*distance), difference);
+                    //give closer birds a stronger influence
+                    glm_vec3_normalize(difference);
+                    glm_vec3_scale(difference, 1.0f / distance, difference);
                     //adds each neighbor's repulsion to total separation vector
                     glm_vec3_add(separation, difference, separation);
                 }
             }
         }
         //RGB Transition
-        float density = (float)neighbors / (float)NUM_BOIDS;
+        float density = 0.1f + ((float)neighbors / (float)count);
         if (density) { // Red to Orange
         next[i].neighborAmount[0] = density + 0.33f;
         next[i].neighborAmount[1] = density;
@@ -89,34 +103,25 @@ void updateBoids(boid boids[], boid next[], int count, float dt){
         }
 
         //Color is based on amount of boids in a clustor
-        //R:Amount of boid near / total G:  B:
 
-        if (neighbors > 0){ //NOTE - something here may be fishy, check
-            //Callc color
-            //calculate avg neighbor velocity
-            glm_vec3_scale(alignment, 1.0f/neighbors, alignment);
-            //calculate velocity change needed to match neighbors
-            glm_vec3_sub(alignment, boids[i].velocity, alignment);
+        if (neighbors > 0){
+            vec3 center;
+            glm_vec3_scale(alignment, 1.0f / neighbors, alignment);
+            steerTowards(alignment, boids[i].velocity, alignment);
 
-            //calculates avg neighbor position
-            glm_vec3_scale(cohesion, 1.0f/neighbors, cohesion);
-            //finds direction that goes towards avg center of neighbors
-            glm_vec3_sub(cohesion, boids[i].position, cohesion);
+            glm_vec3_scale(cohesion, 1.0f / neighbors, center);
+            glm_vec3_sub(center, boids[i].position, cohesion);
+            steerTowards(cohesion, boids[i].velocity, cohesion);
         }
 
-        //apply weight to each flocking rule
+        if (glm_vec3_norm(separation) > 1e-6f){
+            steerTowards(separation, boids[i].velocity, separation);
+        }
+
+        //apply weight to each limited steering force
         glm_vec3_scale(cohesion, COHESION_WEIGHT, cohesion);
         glm_vec3_scale(alignment, ALIGNMENT_WEIGHT, alignment);
         glm_vec3_scale(separation, SEPARATION_WEIGHT, separation);
-
-        for(int j = 0; j < 3; j++){
-            if(i > 10 && i < 12){
-                next[i].neighborAmount[2] = 1.0f;
-                printf("cohesion for boid %d in direc %d: %f\n", i, j, cohesion[j]);
-                printf("alignment for boid %d in direc %d: %f\n", i, j, alignment[j]);
-                printf("separation for boid %d in direc %d: %f\n", i, j, separation[j]);
-            }
-        }
 
         //combine the 3 steering vectors
         vec3 acceleration;

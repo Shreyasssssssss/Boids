@@ -211,17 +211,27 @@ float vertices[] = {
     unsigned int bClusterIdLoc = glGetUniformLocation(shaderProgram, "bClusterId");
     double previousTime = glfwGetTime();
 
-    
+    int tick_count = 1;
     while (!glfwWindowShouldClose(window)) {
         //Input
+        
         process_input(window);
 
         double now = glfwGetTime();
         float dt = (float)(now - previousTime);
         previousTime = now;
 
+        int framesPerSec = (int)(1/dt);
+        fprintf(stdout, "FPS current: %d\n", framesPerSec);
+
         if (dt > 0.05f) {
             dt = 0.05f;
+        }
+        
+
+        if (tick_count >= 1000000){
+            fprintf(stdout, "FPS current: %d\n", framesPerSec);
+            tick_count = 0;
         }
         updateBoids(current, next, NUM_BOIDS, dt);
 
@@ -271,6 +281,8 @@ float vertices[] = {
         boid *temp = current;
         current = next;
         next = temp;
+        
+        tick_count++;
 
         glfwSwapBuffers(window);
         glfwPollEvents();
