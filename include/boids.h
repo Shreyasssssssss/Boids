@@ -12,8 +12,8 @@
 #define SEPARATION_RADIUS 1.5f
 
 //weightage of each flocking rule
-#define SEPARATION_WEIGHT 1.5f
-#define ALIGNMENT_WEIGHT 1.0f
+#define SEPARATION_WEIGHT 3.0f
+#define ALIGNMENT_WEIGHT 2.0f
 #define COHESION_WEIGHT 1.0f
 
 //movement limits

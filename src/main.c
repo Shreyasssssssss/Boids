@@ -4,6 +4,7 @@
 #include <cglm/cglm.h>
 #include "boids.h"
 
+
 // Callback to adjust the OpenGL viewport when the window is resized
 void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
     (void)window;
@@ -17,6 +18,8 @@ float cameraX = 35.0f;
 float cameraY = 35.0f;
 float cameraZ = 45.0f;
 float cameraSpeed = 2.0f;
+
+
 
 // Handle keyboard input (closes window when ESC is pressed)
 void process_input(GLFWwindow* window) {
@@ -96,6 +99,7 @@ int main(void) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_FLOATING, GLFW_TRUE);
 #ifdef __APPLE__
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
@@ -117,6 +121,7 @@ int main(void) {
         glfwTerminate();
         return -1;
     }
+    glfwSetWindowAttrib(window, GLFW_FLOATING, GLFW_TRUE);
     // !!!!!!!!!!!!!!! Handle Stuff before compiling !!!!!!!!!!!!!!!!!!!!!!!!!! 
     // Shader Stuff ||
     unsigned int vertexShader = compileShader(GL_VERTEX_SHADER, vertexShaderSource);
@@ -160,26 +165,38 @@ int main(void) {
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
-    //Try making a triangle
-float vertices[] = {
-    // positions        // colors
-    1.0f, -0.5f, 0.0f, 0.9f, 0.9f, 0.9f, // bottom right
-    -1.0f, -1.0f,  1.0f, 0.9f, 0.9f, 0.9f, // bottom left
-    -1.0f,  1.0f, -1.0f, 0.9f, 0.9f, 0.9f, // top
-    1.0f, -1.0f, -1.0f, 0.9f, 0.9f, 0.9f
-};
+    // Tetrahedron with an upright tip and an extended rear edge.
+    float vertices[] = {
+        // positions        // colors
+         0.0f,  1.5f, -0.333333f, 0.9f, 0.9f, 0.9f,
+        -1.0f, -1.0f,  1.0f, 0.9f, 0.9f, 0.9f,
+         1.0f, -1.0f,  1.0f, 0.9f, 0.9f, 0.9f,
+         0.0f, -1.0f, -3.0f, 0.9f, 0.9f, 0.9f
+    };
+
+        unsigned int indices[] = {
+            0, 1, 2,
+            0, 3, 1,
+            0, 2, 3,
+            1, 3, 2
+        };
 
     // Create a Vertex I think
     unsigned int VBO;
+    unsigned int EBO;
     unsigned int VAO;
     //Put that point into a Engine to Generate, Create 1 Vertex at one Point
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
+    glGenBuffers(1, &EBO);
     //Generate several Buffer for multiple points at once
     glBindVertexArray(VAO);
 
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
     //Vertex points, no stride because it starts with vertext then color then vertext etc...
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
@@ -211,7 +228,7 @@ float vertices[] = {
     unsigned int bClusterIdLoc = glGetUniformLocation(shaderProgram, "bClusterId");
     double previousTime = glfwGetTime();
 
-    int tick_count = 1;
+    int tick_count = 0;
     while (!glfwWindowShouldClose(window)) {
         //Input
         
@@ -221,18 +238,17 @@ float vertices[] = {
         float dt = (float)(now - previousTime);
         previousTime = now;
 
-        int framesPerSec = (int)(1/dt);
-        fprintf(stdout, "FPS current: %d\n", framesPerSec);
+        if (dt >= 1.0){
+            double fps = (double)tick_count /(double)(dt);
 
+            printf("FPS: %.2f\n", fps);
+
+            tick_count = 0;
+        }
         if (dt > 0.05f) {
             dt = 0.05f;
         }
         
-
-        if (tick_count >= 1000000){
-            fprintf(stdout, "FPS current: %d\n", framesPerSec);
-            tick_count = 0;
-        }
         updateBoids(current, next, NUM_BOIDS, dt);
 
         int width, height;
@@ -253,10 +269,9 @@ float vertices[] = {
             100.0f,
             projection
         );
-
             glm_lookat(
                 (vec3){cameraX, cameraY, cameraZ},
-                (vec3){10.0f, 10.0f, 10.0f},
+                (vec3){BOX_SIZE / 2.0f, BOX_SIZE / 2.0f, BOX_SIZE / 2.0f},
                 (vec3){0.0f, 1.0f, 0.0f},
                 view
             );
@@ -273,7 +288,7 @@ float vertices[] = {
                 glm_mat4_mul(viewProjection, model, transform);
                 glUniformMatrix4fv(transformLoc, 1, GL_FALSE, (float *)transform);
                 glUniform3fv(bClusterIdLoc, 1, (vec3){next[i].neighborAmount[0], next[i].neighborAmount[1], next[i].neighborAmount[2]});
-                glDrawArrays(GL_TRIANGLES, 0, 3);
+                glDrawElements(GL_TRIANGLES, 12, GL_UNSIGNED_INT, 0);
             }
             glBindVertexArray(0);
         }
@@ -290,6 +305,7 @@ float vertices[] = {
 
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
+    glDeleteBuffers(1, &EBO);
     glDeleteProgram(shaderProgram);
 
     glfwDestroyWindow(window);
