@@ -46,6 +46,12 @@ void process_input(GLFWwindow* window) {
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
         cameraX += cameraSpeed;
     }
+    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS){
+        cameraY -= cameraSpeed;
+    }
+    if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS){
+        cameraY += cameraSpeed;
+    }
     //printf("CameraZ: %f\n", cameraZ);
     //printf("CameraX: %f\n", cameraX);
 
@@ -66,6 +72,13 @@ void process_input(GLFWwindow* window) {
     if (cameraZ > 88.0f){
         cameraZ = 88.0f;
     }
+    if (cameraY < -33.0f){
+        cameraY = -33.0f;
+    }
+    if (cameraY > 71.0f){
+        cameraY = 71.0f;
+    }
+    printf("%f\n", cameraY);
 }
 
 const char *vertexShaderSource = "#version 330 core\n"
@@ -82,9 +95,9 @@ const char *vertexShaderSource = "#version 330 core\n"
 const char *fragmentShaderSource = "#version 330 core\n"
 "out vec4 FragColor;\n"
 "in vec3 ourColor;"
-"uniform vec3 bClusterId;\n"
+"uniform vec3 bColorV;\n"
 "void main(){\n"
-" FragColor = vec4(bClusterId, 1.0);\n"
+" FragColor = vec4(bColorV, 1.0);\n"
 "}\n"
 ;
 
@@ -225,7 +238,7 @@ int main(void) {
     glEnable(GL_DEPTH_TEST);
 
     unsigned int transformLoc = glGetUniformLocation(shaderProgram, "transform");
-    unsigned int bClusterIdLoc = glGetUniformLocation(shaderProgram, "bClusterId");
+    unsigned int bColorVLoc = glGetUniformLocation(shaderProgram, "bColorV");
     double previousTime = glfwGetTime();
 
     int tick_count = 0;
@@ -287,7 +300,7 @@ int main(void) {
                 glm_scale(model, (vec3){0.5f, 0.5f, 0.5f});
                 glm_mat4_mul(viewProjection, model, transform);
                 glUniformMatrix4fv(transformLoc, 1, GL_FALSE, (float *)transform);
-                glUniform3fv(bClusterIdLoc, 1, (vec3){next[i].neighborAmount[0], next[i].neighborAmount[1], next[i].neighborAmount[2]});
+                glUniform3fv(bColorVLoc, 1, (vec3){next[i].neighborAmount[0], next[i].neighborAmount[1], next[i].neighborAmount[2]});
                 glDrawElements(GL_TRIANGLES, 12, GL_UNSIGNED_INT, 0);
             }
             glBindVertexArray(0);
