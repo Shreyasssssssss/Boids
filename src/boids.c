@@ -297,10 +297,10 @@ void updateBoids(boid boids[], boid next[], cluster clusters[], int count, int *
 
         if(neighbors > 0){
             vec3 center;
-            glm_vec3_scale(alignment, 1.0f / neighborArray[i], alignment);
+            glm_vec3_scale(alignment, 1.0f / neighbors, alignment);
             steerTowards(alignment, boids[i].velocity, alignment);
 
-            glm_vec3_scale(cohesion, 1.0f / neighborArray[i], center);
+            glm_vec3_scale(cohesion, 1.0f / neighbors, center);
             glm_vec3_sub(center, boids[i].position, cohesion);
             steerTowards(cohesion, boids[i].velocity, cohesion);
 
