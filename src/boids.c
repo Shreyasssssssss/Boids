@@ -7,11 +7,13 @@
 void initBoids(boid boids[], cluster clusters[], int count){
     //creates count boids at random
     for (int i = 0; i < count; i++){
+        float colorList[3][6] = {{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f}};
         boids[i].clusterId = 0;
         boids[i].proximityCategory = 0; //0 is noise, 1 is edge, 2 is core
         boids[i].neighborAmount[0] = 0.0;
         boids[i].neighborAmount[1] = 0.0;
         boids[i].neighborAmount[2] = 0.0;
+        boids[i].fromCore = 0;
         boids[i].borderIds = (int*)calloc(256, sizeof(int));
         boids[i].checkForDuplicateLocal = (int*)calloc(count, sizeof(int));
         clusters[i].clusterIndex = i;
@@ -25,7 +27,8 @@ void initBoids(boid boids[], cluster clusters[], int count){
             boids[i].velocity[j] = (float)rand()/(float)RAND_MAX * 5.0f - 2.5f;
             //printf("boid in direc %d: %f\n", j, boids[i].velocity[j]);
 
-            clusters[i].colors[j] = (float)rand()/(float)RAND_MAX * 0.6f + 0.2f;
+            int colorVal = (i+5) % 6;
+            clusters[i].colors[j] = colorList[j][colorVal];
         }
     }
     clusters[0].colors[0] = 0.5f;
@@ -89,46 +92,138 @@ int findValue(int listOfId[], int idValue){ //this is basically just arrayList r
     return 0;
 }
 
-void recursiveCheck(boid boids[], boid next[], int hasBeenColored[], int neighborArray[], int terminate, int avoidRepeat[], int count, int i){
-    
-    if(neighborArray[i] >= 4 && !hasBeenColored[i]){
-                next[i].proximityCategory = 2;
-                int k = 0;
-                int hasSwitched = 0;
-                if(boids[i].clusterId == 0){
-                    next[i].clusterId = (int)((float)rand()/(float)RAND_MAX*100.0f+1.0f); //this should be changed to an incremental system soon
-                }
-                else{
-                    next[i].clusterId = boids[i].clusterId; 
-                }
-                do{
-                    if(boids[boids[i].borderIds[k]].proximityCategory == 2){
-                        int isRepeat = 0;
-                        int n = 0;
-                        do{
-                            if(avoidRepeat[n] == boids[i].borderIds[k]){
-                                isRepeat = 1;
-                            }
-                            n++;
-                        }while(avoidRepeat[n] != 0);
-                        if(!isRepeat){
-                        avoidRepeat[n] = boids[i].borderIds[k];
-                        next[boids[i].borderIds[k]].clusterId = boids[i].clusterId;
-                        recursiveCheck(boids, next, hasBeenColored, neighborArray, 0, avoidRepeat, count, boids[i].borderIds[k]);
-                        hasBeenColored[boids[i].borderIds[k]] = 1;
-                        }
-                    }
-                    k++;
-                }while(boids[i].borderIds[k] != 0);
+void removeDuplicate(int listOfId[], int length){ //removes duplicates within listOfId, when given its length (count);
+    int i = 0;
+    int index = 0;
+    int currentlyFound[length];
+    do{
+        int j = 0;
+        int wasRemoved = 0;
+        do{
+            if(currentlyFound[j] == listOfId[i]){
+                removeValue(listOfId, currentlyFound[j]);
+                wasRemoved = 1;
             }
+            j++;
+            
+        }while(currentlyFound[length] != 0);
+        if(!wasRemoved){
+             currentlyFound[index] = listOfId[i];
+             index++;   
+        }
+        i++;
+    }while(listOfId[i] != 0);
+}
+
+int combineArrays(int currentArray[], int currentArrayLength, int count, int newArray[]){ //adds [# terms, terms, 0] array to currentArray w/ unique terms, returns # new terms
+    int newTerms = 0;
+    int tempArray[count]; //creates a temporary array
+    for(int i = 0; i < currentArrayLength; i++){
+        tempArray[i] = currentArray[i];
+    }
+    for(int i = currentArrayLength; i < currentArrayLength + newArray[0]; i++){
+        if(findValue(currentArray,newArray[i-currentArrayLength+1]) == 0){
+            tempArray[currentArrayLength+newTerms] = newArray[i-currentArrayLength+1];
+            newTerms++;
+        }
+    }
+    currentArray = tempArray;
+    return newTerms;
+}
+
+int* trimArray(int currentArray[], int count){ //convert array from [# new boids, boids, 0] form into just a list of new boids
+    int newArray[count];
+    for(int i = 1; currentArray[i] != 0; i++){
+        newArray[i-1] = currentArray[i];
+    }
+    return newArray;
+}
+
+/*inputs:
+boids (bird list), hasBeenColored (should be global for all, 1 at index if boid @ index has been colored, 0 otherwise), current (current boid looking for neighbors), core(the boid that started the process)*/
+/*
+checks each boid neighboring current, and colors (+ adds to hasBeenColored) if edge; else, adds to int* and marks hasBeenColored
+*/
+int* partRecursiveCheck(boid boids[], boid next[], int hasBeenColored[], int count, int current, int core, int *dupIndex){ //takes in a
+    if(current == core){
+        boids[core].checkForDuplicateLocal[*dupIndex] = core;
+        *dupIndex++; //the first element of the checkForDuplicateLocal (which is saved in core boid) will be the core boid id itself
+    }       
+        int tempArray[count]; //temporary array for current boid's edge boids
+        int tempArrayIndex = 1; //index of new boids, starting from 1 and going up (0 is reserved for tempArrayNewBoids)
+        for(int j = 0; boids[current].borderIds[j] != 0; j++){ //for every boid around the current boid
+                //fprintf(stdout, "%d ", boids[current].borderIds[j]);
+                int curEdge = boids[current].borderIds[j];
+                if(hasBeenColored[curEdge] == 0 && findValue(boids[core].checkForDuplicateLocal, curEdge) == 0){ //if not in checkForDuplicateLocal nor hasBeenColored;
+                    if(boids[curEdge].proximityCategory == 2){ //and also another core point
+                    tempArray[tempArrayIndex] = curEdge; //add to tempArray at tempArrayIndex, and increment
+                    //printf("added %d to checkForDuplicate at %d (primary) \n", boids[5].checkForDuplicateLocal[dupIndex], dupIndex);
+                    tempArrayIndex++;
+                    }
+                    else{ //if not, since we're only doing this process for cores, we assume proximityValue of 1 and set curEdge to 1 more than current and clusterId to that of core
+                    boids[curEdge].fromCore = boids[current].fromCore + 1;
+                    boids[curEdge].clusterId = boids[core].clusterId;
+                    hasBeenColored[curEdge] = 1;
+                    }
+                    
+                }     
+        }
+        tempArray[0] = tempArrayIndex - 1;
+        return tempArray;
+}
+
+//takes in the values of the current boids of layer, and outputs the next layer of boids in cluster
+int* layerRecursiveCheck(boid boids[], boid next[], int hasBeenColored[], int count, int current[], int core, int *dupIndex){
+    int* layerArray; //relative layer of recursion
+    int layerArrayLength; //and its length
+    for(int index = 0; current[index] != 0; index++){
+        int* tempArray;
+        tempArray = partRecursiveCheck(boids, next, hasBeenColored, count, current[index], core, dupIndex); //this gets the current layer's new border boids
+        if(tempArray[0] == 0){ //if we have a tempArray initialized with no new boids, we ignore it
+            continue;
+        }
+        if(index == 0){
+            layerArrayLength = tempArray[0];
+            layerArray = trimArray(tempArray, count); //else, trim the array to just boid vals
+        }
+        else{
+        layerArrayLength += combineArrays(layerArray, layerArrayLength, count, tempArray);
+        }
+    }
+    for(int i = 0; layerArray[i] != 0; i++){//integrate the new boids in layerArray into the cluster
+        boids[i].clusterId = boids[core].clusterId;
+        boids[i].fromCore = boids[current[0]].fromCore + 1;
+        boids[core].checkForDuplicateLocal[*dupIndex] = layerArray[i];
+        hasBeenColored[layerArray[i]] = 1;
+        *dupIndex++;
+    }
+    return layerArray;
+}
+
+int fullRecursiveCheck(boid boids[], boid next[], int hasBeenColored[], int count, int current[], int core, int *dupIndex){
+    int *allRecursiveCheck;
+    int initValues[count];
+    initValues[0] = core;
+    allRecursiveCheck = layerRecursiveCheck(boids, next, hasBeenColored, count, initValues, core, dupIndex);
+    int run = 1;
+    while(run > 0 && run < 10){
+    if(allRecursiveCheck[0] == 0){
+        return 0;
+    }
+    else{
+        allRecursiveCheck = layerRecursiveCheck(boids, next, hasBeenColored, count, allRecursiveCheck, core, dupIndex);
+        run++;
+    }
+    }
+    return 0;
 }
 
 //functionality: updates each boid's position
 /*parameters: boids[] - array of current boids, next[] - array of updated boids, 
 count - number of updates/boids, dt - time taken for each simulation step */
 void updateBoids(boid boids[], boid next[], cluster clusters[], int count, float dt){
+    
     for (int i = 0; i < count; i++){
-        int neighborArray[count];
         vec3 separation = {0.0f, 0.0f, 0.0f};
         vec3 alignment = {0.0f, 0.0f, 0.0f};
         vec3 cohesion = {0.0f, 0.0f, 0.0f};
@@ -173,7 +268,6 @@ void updateBoids(boid boids[], boid next[], cluster clusters[], int count, float
                 removeValue(boids[i].borderIds, j);
             }
         }
-        neighborArray[i] = neighbors;
         //RGB Transition
         //float density = 0.1f + ((float)neighbors / (float)count);
         //if (density) { // Red to Orange
@@ -181,8 +275,6 @@ void updateBoids(boid boids[], boid next[], cluster clusters[], int count, float
         //next[i].neighborAmount[1] = density;
         //next[i].neighborAmount[2] = 0.1f;
         //}
-
-        int isToggled[count];
         
         if(i == 5){ //THIS IS THE BETTER-WORKING IMPLEMENTATION OF RECURSIVE DBSCAN, UPDATE ALL ELSE LATER
             for(int n = 0; n < count; n++){
@@ -245,9 +337,7 @@ void updateBoids(boid boids[], boid next[], cluster clusters[], int count, float
         }
         else if (neighbors > 0){
             if(neighbors >= 4 && !hasBeenColored[i]){
-                int avoidRepeat[count];
-                next[i].proximityCategory = 2;
-                //recursiveCheck(boids, next, hasBeenColored, neighborArray, 0, avoidRepeat, count, i);
+
             }
             else{
                 if(!hasBeenColored[i]){
@@ -312,7 +402,12 @@ void updateBoids(boid boids[], boid next[], cluster clusters[], int count, float
             }
         }
         
-        if(findValue(boids[5].checkForDuplicateLocal, i) == 0 && i != 5){
+        if(i < 5 && i != 0){
+            next[i].neighborAmount[0] = clusters[i].colors[0];
+            next[i].neighborAmount[1] = clusters[i].colors[1];
+            next[i].neighborAmount[2] = clusters[i].colors[2];
+        }
+        else if(findValue(boids[5].checkForDuplicateLocal, i) == 0 && i != 5){
             next[i].neighborAmount[0] = clusters[0].colors[0];
             next[i].neighborAmount[1] = clusters[0].colors[1];
             next[i].neighborAmount[2] = clusters[0].colors[2];

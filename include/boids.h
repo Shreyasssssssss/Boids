@@ -4,7 +4,7 @@
 #include <cglm/cglm.h>
 
 //simulation paramaters
-#define NUM_BOIDS 250
+#define NUM_BOIDS 150
 #define BOX_SIZE 35.0f
 
 //nearby boids detection distanes
@@ -34,6 +34,7 @@ typedef struct {
     cluster clusterValue;
     int* borderIds;
     int* checkForDuplicateLocal;
+    int fromCore;
     double neighborAmount[3];
 } boid;
 
