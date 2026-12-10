@@ -4,8 +4,8 @@
 #include <cglm/cglm.h>
 
 //simulation paramaters
-#define NUM_BOIDS 150
-#define BOX_SIZE 35.0f
+#define NUM_BOIDS 50
+#define BOX_SIZE 50.0f
 
 //nearby boids detection distanes
 #define DETECTION_RADIUS 4.0f
@@ -31,7 +31,6 @@ typedef struct {
     vec3 velocity;
     int clusterId;
     int proximityCategory;
-    cluster clusterValue;
     int* borderIds;
     int* checkForDuplicateLocal;
     int fromCore;
@@ -39,6 +38,6 @@ typedef struct {
 } boid;
 
 void initBoids(boid boids[], cluster clusters[], int count);
-void updateBoids(boid boids[], boid next[], cluster clusters[], int count, float dt);
+void updateBoids(boid boids[], boid next[], cluster clusters[], int count, int *clusterIndex, float dt);
 
 #endif

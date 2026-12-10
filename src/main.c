@@ -230,6 +230,8 @@ int main(void) {
     boid *current = boidsA;
     boid *next = boidsB;
     cluster clusters[NUM_BOIDS+1];
+    int *clusterIndex = (int*)calloc(1, sizeof(int));
+    *clusterIndex = 1;
 
     initBoids(current, clusters, NUM_BOIDS);
     for (int i = 0; i < NUM_BOIDS; i++){
@@ -263,7 +265,7 @@ int main(void) {
             dt = 0.05f;
         }
         
-        updateBoids(current, next, clusters, NUM_BOIDS, dt);
+        updateBoids(current, next, clusters, NUM_BOIDS, clusterIndex, dt);
 
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
