@@ -78,7 +78,7 @@ void process_input(GLFWwindow* window) {
     if (cameraY > 71.0f){
         cameraY = 71.0f;
     }
-    printf("%f\n", cameraY);
+    //printf("%f\n", cameraY);
 }
 
 const char *vertexShaderSource = "#version 330 core\n"
@@ -229,8 +229,9 @@ int main(void) {
     boid boidsB[NUM_BOIDS];
     boid *current = boidsA;
     boid *next = boidsB;
+    cluster clusters[NUM_BOIDS+1];
 
-    initBoids(current, NUM_BOIDS);
+    initBoids(current, clusters, NUM_BOIDS);
     for (int i = 0; i < NUM_BOIDS; i++){
         next[i] = current[i];
     }
@@ -262,7 +263,7 @@ int main(void) {
             dt = 0.05f;
         }
         
-        updateBoids(current, next, NUM_BOIDS, dt);
+        updateBoids(current, next, clusters, NUM_BOIDS, dt);
 
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
